@@ -60,7 +60,7 @@ static const char *const keys[] = {
 
 static bool apply(rf_profile_t *p, unsigned key, const char *v)
 {
-    uint32_t n;
+    uint32_t n = 0;
     if (key >= HZ && key <= BUTTON) {
         const uint32_t limits[] = {[HZ]=434690000, [ID]=0xfffff, [US]=800,
             [REPEAT]=RF_MAX_REPEATS, [CMD]=15, [BUTTON]=RF_BUTTONS};

@@ -76,7 +76,7 @@ static esp_err_t transmit(const rf_profile_t *p, const rf_frame_t *frame)
     rmt_encoder_handle_t encoder = NULL;
     rmt_tx_channel_config_t cfg = {.clk_src = RMT_CLK_SRC_DEFAULT, .gpio_num = radio.tx,
         .resolution_hz = RESOLUTION, .mem_block_symbols = BLOCK, .trans_queue_depth = 1};
-    rmt_copy_encoder_config_t copy = {0};
+    rmt_copy_encoder_config_t copy = {};
     rmt_transmit_config_t job = {0};
     size_t count = 0;
     for (unsigned r = 0; r < p->repeat; ++r) {
@@ -97,11 +97,20 @@ static esp_err_t transmit(const rf_profile_t *p, const rf_frame_t *frame)
     // Upper bound 145 * 800 us * 6 = 696 ms. FreeRTOS waits on a completion event.
     if (err == ESP_OK) err = rmt_tx_wait_all_done(chan, 850);
     if (enabled) {
+        // Stop the RF carrier before releasing the GDO0 drive, also on timeout.
+        esp_err_t idle = cc_idle();
         esp_err_t stopped = rmt_disable(chan);
+        if (err == ESP_OK) err = idle;
         if (err == ESP_OK) err = stopped;
     }
-    if (chan) rmt_del_channel(chan);
-    if (encoder) rmt_del_encoder(encoder);
+    if (chan) {
+        esp_err_t released = rmt_del_channel(chan);
+        if (err == ESP_OK) err = released;
+    }
+    if (encoder) {
+        esp_err_t released = rmt_del_encoder(encoder);
+        if (err == ESP_OK) err = released;
+    }
     return err;
 }
 
@@ -202,6 +211,9 @@ esp_err_t radio_receive(const rf_profile_t *profile, unsigned seconds, radio_rep
         esp_err_t stopped = rmt_disable(chan);
         if (err == ESP_OK) err = stopped;
     }
-    if (chan) rmt_del_channel(chan);
+    if (chan) {
+        esp_err_t released = rmt_del_channel(chan);
+        if (err == ESP_OK) err = released;
+    }
     return finish(err);
 }

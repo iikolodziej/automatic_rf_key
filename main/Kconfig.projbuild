@@ -1,0 +1,65 @@
+menu "Automatic RF Key"
+    config KEY_BUTTONS
+        bool "Enable four active-low buttons and EXT1 wake-up"
+        default n
+
+    config KEY_LED_LOW
+        bool "Active-low LED"
+        default n
+
+    config KEY_SCLK
+        int "SCLK GPIO"
+        range 0 23
+        default 18
+
+    config KEY_MOSI
+        int "MOSI GPIO"
+        range 0 23
+        default 19
+
+    config KEY_MISO
+        int "MISO GPIO"
+        range 0 23
+        default 20
+
+    config KEY_CS
+        int "CS GPIO"
+        range 0 23
+        default 21
+
+    config KEY_GDO0
+        int "GDO0 GPIO"
+        range 0 23
+        default 22
+
+    config KEY_GDO2
+        int "GDO2 GPIO"
+        range 0 23
+        default 23
+
+    config KEY_LED
+        int "LED GPIO (-1 disables)"
+        range -1 23
+        default 6
+
+    config KEY_BUTTON1
+        int "BUTTON1 GPIO"
+        range 0 7
+        default 0
+
+    config KEY_BUTTON2
+        int "BUTTON2 GPIO"
+        range 0 7
+        default 1
+
+    config KEY_BUTTON3
+        int "BUTTON3 GPIO"
+        range 0 7
+        default 2
+
+    config KEY_BUTTON4
+        int "BUTTON4 GPIO"
+        range 0 7
+        default 3
+
+endmenu

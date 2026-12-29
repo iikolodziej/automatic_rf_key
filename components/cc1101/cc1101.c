@@ -12,11 +12,12 @@
 #define TRY(expr) ESP_RETURN_ON_ERROR((expr), "cc1101", "%s", #expr)
 
 enum {
-    IOCFG2 = 0x00, IOCFG0 = 0x02, PKTCTRL1 = 0x07, PKTCTRL0 = 0x08,
+    IOCFG2 = 0x00, IOCFG0 = 0x02, FIFOTHR = 0x03, PKTCTRL1 = 0x07, PKTCTRL0 = 0x08,
     CHANNR = 0x0a, FSCTRL1 = 0x0b, FSCTRL0 = 0x0c, FREQ2 = 0x0d,
     MDMCFG4 = 0x10, MDMCFG3 = 0x11, MDMCFG2 = 0x12, DEVIATN = 0x15,
     MCSM1 = 0x17, MCSM0 = 0x18, FOCCFG = 0x19, AGCCTRL2 = 0x1b,
-    AGCCTRL1 = 0x1c, AGCCTRL0 = 0x1d, FREND0 = 0x22, PATABLE = 0x3e,
+    AGCCTRL1 = 0x1c, AGCCTRL0 = 0x1d, FREND1 = 0x21, FREND0 = 0x22,
+    TEST2 = 0x2c, TEST1 = 0x2d, PATABLE = 0x3e,
     SRES = 0x30, SRX = 0x34, STX = 0x35, SIDLE = 0x36, SPWD = 0x39,
     PARTNUM = 0x30, VERSION_REG = 0x31, RSSI_REG = 0x34, MARCSTATE = 0x35,
     READ = 0x80, BURST = 0x40, IDLE_STATE = 1, RX_STATE = 13, TX_STATE = 19
@@ -91,7 +92,7 @@ static esp_err_t wait_state(uint8_t expected)
     return ESP_ERR_TIMEOUT;
 }
 
-static esp_err_t idle(void)
+esp_err_t cc_idle(void)
 {
     TRY(strobe(SIDLE));
     return wait_state(IDLE_STATE);
@@ -142,7 +143,7 @@ esp_err_t cc_configure(const rf_profile_t *p)
 {
     modem_t m;
     if (!modem_build(p, &m)) return ESP_ERR_INVALID_ARG;
-    TRY(idle());
+    TRY(cc_idle());
     const uint8_t regs[][2] = {
         {IOCFG0, 0x2e}, {IOCFG2, 0x0d}, // GDO0 TX input, GDO2 asynchronous RX
         {PKTCTRL1, 0}, {PKTCTRL0, 0x32}, // async, infinite length, no packet CRC
@@ -150,8 +151,12 @@ esp_err_t cc_configure(const rf_profile_t *p)
         {MDMCFG4, 0xc8}, {MDMCFG3, 0x83}, // 101.56 kHz BW, 9.596 kBaud
         {MDMCFG2, m.format}, {DEVIATN, m.deviation},
         {MCSM1, 0x00}, {MCSM0, 0x18}, // calibrate on IDLE -> RX/TX
-        {FOCCFG, m.foc}, {AGCCTRL2, 0x03}, {AGCCTRL1, 0x40},
-        {AGCCTRL0, p->mod == RF_FSK ? 0x91 : 0x92}, {FREND0, m.frend0}
+        // TI DN022: initial ASK/OOK settings for the 100 kHz filter.
+        {FOCCFG, m.foc}, {AGCCTRL2, p->mod == RF_FSK ? 0x03 : 0x04},
+        {AGCCTRL1, p->mod == RF_FSK ? 0x40 : 0x00},
+        {AGCCTRL0, p->mod == RF_FSK ? 0x91 : 0x92},
+        {FREND1, 0x56}, {FREND0, m.frend0}, {FIFOTHR, 0x47},
+        {TEST2, 0x81}, {TEST1, 0x35}
     };
     for (size_t i = 0; i < sizeof regs / sizeof regs[0]; ++i)
         TRY(write_checked(regs[i][0], &regs[i][1], 1));
@@ -177,6 +182,6 @@ esp_err_t cc_rssi(int *half_dbm)
 
 esp_err_t cc_sleep(void)
 {
-    TRY(idle());
+    TRY(cc_idle());
     return strobe(SPWD);
 }
